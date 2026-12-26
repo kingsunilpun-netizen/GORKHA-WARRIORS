@@ -1,0 +1,20 @@
+{
+  "name": "fluffy-tribble",
+  "version": "1.0.0",
+  "description": "3D Nepali Battle Royale Android Game",
+  "main": "index.js",
+  "scripts": {
+    "sync": "mkdir -p www/vendor && cp index.html www/index.html && cp vendor/three.min.js vendor/THREE-LICENSE www/vendor/ && cap sync android",
+    "android:open": "npm run sync && cap open android",
+    "apk:debug": "npm run sync && cd android && ./gradlew assembleDebug"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11"
+  }
+}

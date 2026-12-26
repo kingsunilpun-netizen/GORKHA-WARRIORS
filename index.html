@@ -48,14 +48,15 @@ select,button{font:inherit}select{width:100%;padding:12px;border-radius:11px;bac
       <option value="Squad">Squad — चार जनाको टोली</option>
     </select>
     <button id="start">खेल सुरु गर्नुहोस्</button>
-    <p class="note">मोबाइलका लागि बनाइएको 3D ब्राउजर प्रोटोटाइप। यो संस्करणमा AI विरोधी छन्; वास्तविक Online Multiplayer र APK अझै समावेश छैनन्। चलाउन इन्टरनेट आवश्यक पर्न सक्छ।</p>
+    <p class="note">मोबाइलका लागि बनाइएको 3D ब्राउजर प्रोटोटाइप। यो संस्करणमा AI विरोधी छन्; वास्तविक Online Multiplayer र APK अझै समावेश छैनन्। Three.js स्थानीय रूपमा समावेश गरिएको छ।</p>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="vendor/three.min.js"></script>
 <script>
 (() => {
   const canvas = document.getElementById('view');
   const overlay = document.getElementById('overlay');
+  const initialPanelHTML = overlay.querySelector('.panel').innerHTML;
   if (!window.THREE) {
     document.querySelector('.panel').innerHTML = '<h1>GORKHA WARRIORS</h1><p>3D इन्जिन लोड भएन। इन्टरनेट जडान गरेर पृष्ठ फेरि खोल्नुहोस्।</p>';
     return;
@@ -210,6 +211,14 @@ select,button{font:inherit}select{width:100%;padding:12px;border-radius:11px;bac
   }
 
   function start() {
+    const previousMode = mode;
+    const panel = overlay.querySelector('.panel');
+    if (!panel.querySelector('#mode')) {
+      panel.innerHTML = initialPanelHTML;
+      const restoredMode = panel.querySelector('#mode');
+      restoredMode.value = previousMode;
+      document.getElementById('start').onclick = start;
+    }
     mode = document.getElementById('mode').value;
     health = 100;
     mag = 30;
@@ -325,7 +334,7 @@ select,button{font:inherit}select{width:100%;padding:12px;border-radius:11px;bac
       const d = target.obj.position.clone().sub(p);
       player.rotation.y = Math.atan2(d.x, d.z);
       if (fireHeld && mag > 0 && performance.now() - lastShot > 180) {
-        addBullet({obj: player}, target, false);
+        addBullet({obj: player}, target, true);
         mag--;
         lastShot = performance.now();
         updateHUD();

@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>GORKHA WARRIORS</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b22;color:#fff;font-family:system-ui,Arial;touch-action:none}
+#view{width:100%;height:100%;display:block}
+#hud{position:fixed;inset:10px 10px auto;display:flex;justify-content:space-between;gap:7px;pointer-events:none;z-index:2}
+.stat{background:#10212dcc;border:1px solid #ffffff55;border-radius:12px;padding:7px 10px;font-size:13px;font-weight:800;text-shadow:0 1px 3px #000}
+#topmsg{position:fixed;top:57px;left:50%;transform:translateX(-50%);background:#10212dcc;border:1px solid #ffffff44;border-radius:10px;padding:6px 10px;font-size:12px;white-space:nowrap;z-index:2}
+#stick{position:fixed;left:20px;bottom:25px;width:126px;height:126px;border-radius:50%;border:2px solid #ffffff66;background:#ffffff20;z-index:3}
+#nub{position:absolute;left:38px;top:38px;width:46px;height:46px;border-radius:50%;background:#ffffffbb;border:2px solid white}
+#fire{position:fixed;right:22px;bottom:35px;width:82px;height:82px;border-radius:50%;border:3px solid white;background:#c9342fdd;color:white;font-weight:1000;z-index:3}
+#reload{position:fixed;right:30px;bottom:130px;padding:11px 14px;border-radius:12px;background:#183c2cdd;border:1px solid white;color:white;font-weight:800;z-index:3}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(#08131bd9,#08131bf2);z-index:5}
+.panel{width:min(440px,100%);background:#142630;border:1px solid #ffffff44;border-radius:22px;padding:22px;text-align:center;box-shadow:0 16px 60px #0009}
+h1{margin:0;color:#f3d36b;font-size:30px;letter-spacing:1px}.flag{font-size:34px}
+select,button{font:inherit}select{width:100%;padding:12px;border-radius:11px;background:#263d48;color:#fff;border:1px solid #ffffff55;margin:8px 0 14px}
+#start{background:#f3d36b;color:#14222a;border:0;border-radius:12px;padding:13px 24px;font-weight:1000;width:100%;font-size:17px}
+.note{font-size:12px;color:#c5d4d9;line-height:1.55}
+#toast{position:fixed;top:92px;left:50%;transform:translateX(-50%);background:#07151ddd;padding:8px 13px;border-radius:10px;display:none;z-index:4}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div class="stat" id="health">❤️ 100</div>
+  <div class="stat" id="team">🛡️ SOLO</div>
+  <div class="stat" id="remain">👥 12</div>
+  <div class="stat" id="ammo">🔫 30/30</div>
+</div>
+<div id="topmsg">बायाँ Joystick: हिँड्नुहोस् · FIRE: गोली चलाउनुहोस्</div>
+<div id="toast"></div>
+<div id="stick"><div id="nub"></div></div>
+<button id="fire">FIRE</button>
+<button id="reload">↻ Reload</button>
+<div id="overlay">
+  <div class="panel">
+    <div class="flag">🇳🇵</div>
+    <h1>GORKHA WARRIORS</h1>
+    <p>हिमालयको रणभूमिमा आफ्नो टोलीलाई विजय दिलाउनुहोस्।</p>
+    <div style="text-align:left;font-weight:800">गेम मोड छान्नुहोस्</div>
+    <select id="mode">
+      <option value="Solo">Solo — एक्लै खेल्नुहोस्</option>
+      <option value="Duo">Duo — दुई जनाको टोली</option>
+      <option value="Squad">Squad — चार जनाको टोली</option>
+    </select>
+    <button id="start">खेल सुरु गर्नुहोस्</button>
+    <p class="note">मोबाइलका लागि बनाइएको 3D ब्राउजर प्रोटोटाइप। यो संस्करणमा AI विरोधी छन्; वास्तविक Online Multiplayer र APK अझै समावेश छैनन्। Three.js स्थानीय रूपमा समावेश गरिएको छ।</p>
+  </div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script>
+(() => {
+  const canvas = document.getElementById('view');
+  const overlay = document.getElementById('overlay');
+  const initialPanelHTML = overlay.querySelector('.panel').innerHTML;
+  if (!window.THREE) {
+    document.querySelector('.panel').innerHTML = '<h1>GORKHA WARRIORS</h1><p>3D इन्जिन लोड भएन। इन्टरनेट जडान गरेर पृष्ठ फेरि खोल्नुहोस्।</p>';
+    return;
+  }
+
+  const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9bc7d4);
+  scene.fog = new THREE.Fog(0x9bc7d4, 65, 180);
+  const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 350);
+  scene.add(new THREE.HemisphereLight(0xd9efff, 0x52623c, 2.0));
+  const sun = new THREE.DirectionalLight(0xfff0ce, 2.3);
+  sun.position.set(-35, 65, 25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  scene.add(sun);
+
+  const mat = (color, roughness = 1) => new THREE.MeshStandardMaterial({color, roughness});
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), mat(0x71945b));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const grid = new THREE.GridHelper(240, 60, 0x91aa72, 0x819e68);
+  grid.position.y = 0.025;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.16;
+  scene.add(grid);
+
+  for (let i = 0; i < 13; i++) {
+    const a = i / 13 * Math.PI * 2;
+    const r = 94 + Math.random() * 13;
+    const h = 19 + Math.random() * 25;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(12 + Math.random() * 7, h, 5), mat(0x788d91));
+    m.position.set(Math.cos(a) * r, h / 2 - 1, Math.sin(a) * r);
+    m.rotation.y = Math.random() * 2;
+    m.castShadow = true;
+    scene.add(m);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(5.8, h * 0.28, 5), mat(0xe8f0ec));
+    cap.position.set(m.position.x, h * 0.83, m.position.z);
+    cap.rotation.y = m.rotation.y;
+    scene.add(cap);
+  }
+
+  const lake = new THREE.Mesh(
+    new THREE.CircleGeometry(19, 48),
+    new THREE.MeshStandardMaterial({color: 0x3b9eaf, roughness: 0.22, metalness: 0.15})
+  );
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.set(43, 0.04, -38);
+  lake.scale.set(1.35, 0.75, 1);
+  scene.add(lake);
+
+  function hut(x, z) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5, 3.2, 4), mat(0xb58b60));
+    base.position.y = 1.6;
+    base.castShadow = true;
+    g.add(base);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.7, 2.2, 4), mat(0x583d32));
+    roof.position.y = 4;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+    g.add(roof);
+    g.position.set(x, 0, z);
+    scene.add(g);
+  }
+
+  [[-28,-20],[-36,-27],[-20,-31],[24,29],[31,34],[-45,30],[49,18]].forEach(p => hut(...p));
+
+  function tree(x, z, s = 1) {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 2 * s, 6), mat(0x67462e));
+    trunk.position.y = s;
+    g.add(trunk);
+    for (let j = 0; j < 3; j++) {
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(1.25 * s - j * 0.2 * s, 2.2 * s, 7),
+        mat(j === 0 ? 0x24563c : 0x2e7048)
+      );
+      cone.position.y = 2 * s + j * 0.72 * s;
+      cone.castShadow = true;
+      g.add(cone);
+    }
+    g.position.set(x, 0, z);
+    scene.add(g);
+  }
+
+  for (let i = 0; i < 100; i++) {
+    const x = (Math.random() - 0.5) * 170;
+    const z = (Math.random() - 0.5) * 170;
+    if (Math.hypot(x, z) > 18 && !(x > 20 && x < 70 && z < -15 && z > -62)) {
+      tree(x, z, 0.65 + Math.random() * 0.8);
+    }
+  }
+
+  function fighter(color, mark = false) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.58, 1.2, 8), mat(color));
+    body.position.y = 1.35;
+    body.castShadow = true;
+    g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), mat(0xb9825e));
+    head.position.y = 2.2;
+    g.add(head);
+    const pack = new THREE.Mesh(
+      new THREE.BoxGeometry(0.7, 0.8, 0.35),
+      mat(mark ? 0xc8a64d : 0x394c3c)
+    );
+    pack.position.set(0, 1.45, -0.48);
+    g.add(pack);
+    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1.25), mat(0x20262a));
+    gun.position.set(0.48, 1.55, 0.55);
+    g.add(gun);
+    return g;
+  }
+
+  let player;
+  let allies = [];
+  let enemies = [];
+  let bullets = [];
+  let health = 100;
+  let mag = 30;
+  let reserve = 120;
+  let mode = 'Solo';
+  let running = false;
+  let fireHeld = false;
+  let move = {x: 0, y: 0};
+  let lastShot = 0;
+  let zoneRadius = 78;
+  let gameClock = 0;
+
+  function makeBot(x, z, ally = false) {
+    const obj = fighter(ally ? 0x397c58 : 0x963c36, ally);
+    obj.position.set(x, 0, z);
+    scene.add(obj);
+    return {obj, hp: ally ? 100 : 80, ally, cd: Math.random() * 2, alive: true};
+  }
+
+  function toast(s) {
+    const el = document.getElementById('toast');
+    el.textContent = s;
+    el.style.display = 'block';
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.style.display = 'none', 1500);
+  }
+
+  function start() {
+    const previousMode = mode;
+    const panel = overlay.querySelector('.panel');
+    if (!panel.querySelector('#mode')) {
+      panel.innerHTML = initialPanelHTML;
+      const restoredMode = panel.querySelector('#mode');
+      restoredMode.value = previousMode;
+      document.getElementById('start').onclick = start;
+    }
+    mode = document.getElementById('mode').value;
+    health = 100;
+    mag = 30;
+    reserve = 120;
+    zoneRadius = 78;
+    gameClock = 0;
+    bullets.forEach(b => scene.remove(b.mesh));
+    bullets = [];
+    [...allies, ...enemies].forEach(b => scene.remove(b.obj));
+    allies = [];
+    enemies = [];
+
+    player = fighter(0x245dba, true);
+    scene.add(player);
+    player.position.set(0, 0, 0);
+
+    const allyCount = mode === 'Solo' ? 0 : mode === 'Duo' ? 1 : 3;
+    for (let i = 0; i < allyCount; i++) {
+      allies.push(makeBot(-3 - i * 1.8, 4 + i * 1.5, true));
+    }
+
+    const enemyCount = mode === 'Solo' ? 12 : mode === 'Duo' ? 10 : 8;
+    for (let i = 0; i < enemyCount; i++) {
+      const a = i / enemyCount * Math.PI * 2;
+      const r = 32 + Math.random() * 35;
+      enemies.push(makeBot(Math.cos(a) * r, Math.sin(a) * r, false));
+    }
+
+    overlay.style.display = 'none';
+    running = true;
+    toast(mode + ' मोड सुरु भयो!');
+    updateHUD();
+  }
+
+  function updateHUD() {
+    document.getElementById('health').textContent = '❤️ ' + Math.max(0, Math.ceil(health));
+    document.getElementById('team').textContent = '🛡️ ' + mode.toUpperCase();
+    document.getElementById('remain').textContent = '👥 ' + (enemies.filter(e => e.alive).length + 1);
+    document.getElementById('ammo').textContent = '🔫 ' + mag + '/' + reserve;
+  }
+
+  function addBullet(from, target, ally = false) {
+    const startPos = from.obj.position.clone();
+    startPos.y = 1.6;
+    const endPos = target.obj.position.clone();
+    endPos.y = 1.5;
+    const dir = endPos.sub(startPos).normalize();
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 7, 7),
+      new THREE.MeshBasicMaterial({color: ally ? 0xffdf76 : 0xff9c57})
+    );
+    mesh.position.copy(startPos);
+    scene.add(mesh);
+    bullets.push({mesh, dir, life: 1.3, ally, target});
+  }
+
+  function reload() {
+    if (mag < 30 && reserve > 0) {
+      const n = Math.min(30 - mag, reserve);
+      mag += n;
+      reserve -= n;
+      updateHUD();
+      toast('Reload भयो');
+    }
+  }
+
+  function finish(win) {
+    running = false;
+    overlay.style.display = 'flex';
+    document.querySelector('.panel').innerHTML =
+      `<div class="flag">🇳🇵</div><h1>${win ? 'VICTORY!' : 'GAME OVER'}</h1>` +
+      `<p>${win ? 'GORKHA WARRIORS का विजेता!' : 'अर्को पटक अझ राम्रो खेल्नुहोस्।'}</p>` +
+      '<button id="start">फेरि खेल्नुहोस्</button>' +
+      `<p class="note">मोड: ${mode}</p>`;
+    document.getElementById('start').onclick = start;
+  }
+
+  function moveBot(bot, dt) {
+    if (!bot.alive) return;
+    const target = bot.ally
+      ? enemies.find(e => e.alive)
+      : {obj: player, hp: health, alive: true};
+    if (!target) return;
+    const p = bot.obj.position;
+    const t = target.obj.position;
+    const dx = t.x - p.x;
+    const dz = t.z - p.z;
+    const d = Math.hypot(dx, dz) || 1;
+    bot.cd -= dt;
+    if (d > 9) {
+      p.x += dx / d * dt * (bot.ally ? 4.0 : 2.3);
+      p.z += dz / d * dt * (bot.ally ? 4.0 : 2.3);
+      bot.obj.rotation.y = Math.atan2(dx, dz);
+    }
+    if (d < 34 && bot.cd <= 0) {
+      addBullet(bot, target, bot.ally);
+      bot.cd = bot.ally ? 0.9 : 1.35;
+    }
+  }
+
+  function update(dt) {
+    gameClock += dt;
+    const p = player.position;
+    p.x += move.x * dt * 8;
+    p.z += move.y * dt * 8;
+    p.x = Math.max(-85, Math.min(85, p.x));
+    p.z = Math.max(-85, Math.min(85, p.z));
+
+    const target = enemies
+      .filter(e => e.alive)
+      .sort((a, b) => a.obj.position.distanceToSquared(p) - b.obj.position.distanceToSquared(p))[0];
+    if (target) {
+      const d = target.obj.position.clone().sub(p);
+      player.rotation.y = Math.atan2(d.x, d.z);
+      if (fireHeld && mag > 0 && performance.now() - lastShot > 180) {
+        addBullet({obj: player}, target, true);
+        mag--;
+        lastShot = performance.now();
+        updateHUD();
+      }
+    }
+
+    allies.forEach(b => moveBot(b, dt));
+    enemies.forEach(b => moveBot(b, dt));
+
+    bullets.forEach(b => {
+      b.mesh.position.addScaledVector(b.dir, dt * 34);
+      b.life -= dt;
+      if (b.life <= 0) return;
+      if (b.ally) {
+        if (b.target.alive && b.mesh.position.distanceTo(b.target.obj.position.clone().add(new THREE.Vector3(0, 1.5, 0))) < 1.6) {
+          b.target.hp -= 35;
+          b.life = 0;
+          if (b.target.hp <= 0) {
+            b.target.alive = false;
+            scene.remove(b.target.obj);
+            toast('विरोधी हटाइयो!');
+          }
+        }
+      } else if (b.mesh.position.distanceTo(p.clone().add(new THREE.Vector3(0, 1.5, 0))) < 1.5) {
+        health -= 9;
+        b.life = 0;
+        updateHUD();
+      }
+    });
+
+    bullets = bullets.filter(b => {
+      if (b.life <= 0) {
+        scene.remove(b.mesh);
+        return false;
+      }
+      return true;
+    });
+
+    const shrink = Math.max(38, 78 - gameClock * 0.11);
+    zoneRadius = shrink;
+    if (Math.hypot(p.x, p.z) > zoneRadius) health -= dt * 5;
+
+    if (health <= 0) {
+      finish(false);
+      return;
+    }
+    if (enemies.every(e => !e.alive)) {
+      finish(true);
+      return;
+    }
+    updateHUD();
+  }
+
+  function render() {
+    const p = player ? player.position : new THREE.Vector3();
+    camera.position.lerp(new THREE.Vector3(p.x, p.y + 10, p.z + 15), 0.09);
+    camera.lookAt(p.x, 1, p.z);
+    renderer.render(scene, camera);
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.04, (now - last) / 1000);
+    last = now;
+    if (running) update(dt);
+    render();
+  }
+  requestAnimationFrame(loop);
+
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize);
+
+  document.getElementById('start').onclick = start;
+  document.getElementById('reload').onclick = reload;
+
+  const stick = document.getElementById('stick');
+  const nub = document.getElementById('nub');
+  let active = false;
+  let cx = 0;
+  let cy = 0;
+
+  function setStick(e) {
+    const q = e.touches ? e.touches[0] : e;
+    const dx = q.clientX - cx;
+    const dy = q.clientY - cy;
+    const l = Math.hypot(dx, dy);
+    const m = Math.min(43, l);
+    move.x = l ? dx / l * m / 43 : 0;
+    move.y = l ? dy / l * m / 43 : 0;
+    nub.style.left = 38 + (l ? dx / l * m : 0) + 'px';
+    nub.style.top = 38 + (l ? dy / l * m : 0) + 'px';
+  }
+
+  function down(e) {
+    e.preventDefault();
+    active = true;
+    const r = stick.getBoundingClientRect();
+    cx = r.left + r.width / 2;
+    cy = r.top + r.height / 2;
+    setStick(e);
+  }
+
+  function up() {
+    active = false;
+    move = {x: 0, y: 0};
+    nub.style.left = '38px';
+    nub.style.top = '38px';
+  }
+
+  stick.addEventListener('touchstart', down, {passive: false});
+  stick.addEventListener('touchmove', e => active && setStick(e), {passive: false});
+  stick.addEventListener('touchend', up);
+  stick.addEventListener('mousedown', down);
+  addEventListener('mousemove', e => active && setStick(e));
+  addEventListener('mouseup', up);
+
+  const fb = document.getElementById('fire');
+  fb.addEventListener('touchstart', e => {
+    e.preventDefault();
+    fireHeld = true;
+  }, {passive: false});
+  fb.addEventListener('touchend', () => fireHeld = false);
+  fb.onmousedown = () => fireHeld = true;
+  fb.onmouseup = () => fireHeld = false;
+  fb.onmouseleave = () => fireHeld = false;
+})();
+</script>
+</body>
+</html>

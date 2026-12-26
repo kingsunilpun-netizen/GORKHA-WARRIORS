@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GORKHA WARRIORS</string>
+    <string name="title_activity_main">GORKHA WARRIORS</string>
+    <string name="package_name">com.gorkhawarriors.app</string>
+    <string name="custom_url_scheme">com.gorkhawarriors.app</string>
+</resources>
